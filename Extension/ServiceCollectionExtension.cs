@@ -55,6 +55,7 @@ public static class ServiceCollectionExtension
         services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
 
         services.AddScoped<ISessionService, SessionService>();
+        services.AddScoped<IWorkoutService, WorkoutService>();
 
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddProblemDetails();

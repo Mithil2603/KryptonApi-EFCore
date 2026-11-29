@@ -24,6 +24,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<SetLogDataModel> SetLogs => Set<SetLogDataModel>();
 
+    public DbSet<SessionExerciseSwapDataModel> SessionExerciseSwaps => Set<SessionExerciseSwapDataModel>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -79,6 +79,37 @@ namespace KryptonApi_EFCore.Data.Migrations
                     b.ToTable("Exercises", (string)null);
                 });
 
+            modelBuilder.Entity("KryptonApi_EFCore.Models.SessionExerciseSwapDataModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("NewExerciseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OriginalExerciseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SwappedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NewExerciseId");
+
+                    b.HasIndex("OriginalExerciseId");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("SessionExerciseSwaps", (string)null);
+                });
+
             modelBuilder.Entity("KryptonApi_EFCore.Models.SetLogDataModel", b =>
                 {
                     b.Property<int>("Id")
@@ -319,6 +350,27 @@ namespace KryptonApi_EFCore.Data.Migrations
                     b.HasIndex("WorkoutId");
 
                     b.ToTable("WorkoutSessions", (string)null);
+                });
+
+            modelBuilder.Entity("KryptonApi_EFCore.Models.SessionExerciseSwapDataModel", b =>
+                {
+                    b.HasOne("KryptonApi_EFCore.Models.ExerciseDataModel", null)
+                        .WithMany()
+                        .HasForeignKey("NewExerciseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KryptonApi_EFCore.Models.ExerciseDataModel", null)
+                        .WithMany()
+                        .HasForeignKey("OriginalExerciseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KryptonApi_EFCore.Models.WorkoutSessionDataModel", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("KryptonApi_EFCore.Models.SetLogDataModel", b =>

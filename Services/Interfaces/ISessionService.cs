@@ -10,4 +10,10 @@ public interface ISessionService
     Task<SessionLogResponse> LogSet(SessionLogRequest request, int sessionId, Guid userId);
 
     Task<CompleteSessionResponse> CompleteSession(int sessionId, Guid userId);
+
+    Task<CompleteSessionResponse> AbandonSession(int sessionId, Guid userId);
+
+    Task<SessionDetailResponse> GetSessionById(int sessionId, Guid userId);
+
+    Task<SwapExerciseResponse> SwapExercise(SwapExerciseRequest request, int sessionId, Guid userId);
 }
