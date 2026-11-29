@@ -39,3 +39,6 @@ logs/
 ## OS files
 .DS_Store
 Thumbs.db
+
+## Per-environment secrets (never commit real connection strings/keys)
+appsettings.Production.json
