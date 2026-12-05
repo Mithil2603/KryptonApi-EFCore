@@ -16,6 +16,14 @@ public class ExerciseDataModel
 
     public TrackingTypeEnum TrackingType { get; set; }
 
+    public string? ExternalId { get; set; }
+
+    public ExerciseLevelEnum? Level { get; set; }
+
+    public ForceEnum? Force { get; set; }
+
+    public MechanicEnum? Mechanic { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public string? Description { get; set; }

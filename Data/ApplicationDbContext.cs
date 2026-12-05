@@ -16,6 +16,12 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<ExerciseDataModel> Exercises => Set<ExerciseDataModel>();
 
+    public DbSet<ExerciseMuscleDataModel> ExerciseMuscles => Set<ExerciseMuscleDataModel>();
+
+    public DbSet<ExerciseInstructionDataModel> ExerciseInstructions => Set<ExerciseInstructionDataModel>();
+
+    public DbSet<ExerciseImageDataModel> ExerciseImages => Set<ExerciseImageDataModel>();
+
     public DbSet<WorkoutDataModel> Workouts => Set<WorkoutDataModel>();
 
     public DbSet<WorkoutExerciseDataModel> WorkoutExercises => Set<WorkoutExerciseDataModel>();

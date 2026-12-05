@@ -4,5 +4,9 @@ public enum CategoryEnum
 {
     Strength,
     Cardio,
-    Flexibility
+    Flexibility,
+    OlympicWeightlifting,
+    Plyometrics,
+    Powerlifting,
+    Strongman
 }

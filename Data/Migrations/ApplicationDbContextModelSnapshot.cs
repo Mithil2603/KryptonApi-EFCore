@@ -46,10 +46,23 @@ namespace KryptonApi_EFCore.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Force")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
+
+                    b.Property<string>("Level")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Mechanic")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("MuscleGroup")
                         .IsRequired()
@@ -71,12 +84,94 @@ namespace KryptonApi_EFCore.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ExternalId")
+                        .IsUnique()
+                        .HasFilter("[ExternalId] IS NOT NULL");
+
                     b.HasIndex("Name")
                         .IsUnique();
 
                     b.HasIndex("Equipment", "MuscleGroup");
 
                     b.ToTable("Exercises", (string)null);
+                });
+
+            modelBuilder.Entity("KryptonApi_EFCore.Models.ExerciseImageDataModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RelativePath")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExerciseId");
+
+                    b.ToTable("ExerciseImages", (string)null);
+                });
+
+            modelBuilder.Entity("KryptonApi_EFCore.Models.ExerciseInstructionDataModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StepNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExerciseId");
+
+                    b.ToTable("ExerciseInstructions", (string)null);
+                });
+
+            modelBuilder.Entity("KryptonApi_EFCore.Models.ExerciseMuscleDataModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Muscle")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExerciseId", "Muscle")
+                        .IsUnique();
+
+                    b.ToTable("ExerciseMuscles", (string)null);
                 });
 
             modelBuilder.Entity("KryptonApi_EFCore.Models.SessionExerciseSwapDataModel", b =>
@@ -350,6 +445,33 @@ namespace KryptonApi_EFCore.Data.Migrations
                     b.HasIndex("WorkoutId");
 
                     b.ToTable("WorkoutSessions", (string)null);
+                });
+
+            modelBuilder.Entity("KryptonApi_EFCore.Models.ExerciseImageDataModel", b =>
+                {
+                    b.HasOne("KryptonApi_EFCore.Models.ExerciseDataModel", null)
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KryptonApi_EFCore.Models.ExerciseInstructionDataModel", b =>
+                {
+                    b.HasOne("KryptonApi_EFCore.Models.ExerciseDataModel", null)
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KryptonApi_EFCore.Models.ExerciseMuscleDataModel", b =>
+                {
+                    b.HasOne("KryptonApi_EFCore.Models.ExerciseDataModel", null)
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("KryptonApi_EFCore.Models.SessionExerciseSwapDataModel", b =>

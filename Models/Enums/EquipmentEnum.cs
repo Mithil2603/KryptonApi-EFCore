@@ -6,5 +6,13 @@ public enum EquipmentEnum
     Dumbbell,
     Barbell,
     Machine,
-    None
+    None,
+    Bands,
+    Cable,
+    EZCurlBar,
+    ExerciseBall,
+    FoamRoll,
+    Kettlebells,
+    MedicineBall,
+    Other
 }
