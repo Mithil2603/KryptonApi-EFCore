@@ -68,6 +68,18 @@ public static class ServiceCollectionExtension
 
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<IWorkoutService, WorkoutService>();
+        services.AddScoped<IExerciseService, ExerciseService>();
+        services.AddScoped<IExerciseMediaService, ExerciseMediaService>();
+
+        services.Configure<MediaSettings>(configuration.GetSection("Media"));
+        var mediaProvider = configuration.GetValue<string>("Media:Provider") ?? "Local";
+        if (string.Equals(mediaProvider, "Local", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddScoped<IMediaStorage, LocalDiskMediaStorage>();
+        }
+        // To add Azure Blob storage later: branch here on another Provider value
+        // and register an AzureBlobMediaStorage that also implements IMediaStorage -
+        // nothing else in the app depends on which one is registered.
 
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddProblemDetails();

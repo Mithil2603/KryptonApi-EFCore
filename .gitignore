@@ -42,3 +42,7 @@ Thumbs.db
 
 ## Per-environment secrets (never commit real connection strings/keys)
 appsettings.Production.json
+
+## Locally-uploaded exercise media (admin-uploaded, not source-controlled)
+wwwroot/media/*
+!wwwroot/media/.gitkeep

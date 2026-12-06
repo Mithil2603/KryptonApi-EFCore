@@ -11,7 +11,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    DbSeeder.SeedExercises(dbContext);
+    DbSeeder.SeedExercises(dbContext, app.Environment.ContentRootPath);
     DbSeeder.SeedWorkouts(dbContext);
 }
 
@@ -29,6 +29,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowFrontend");
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

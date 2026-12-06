@@ -1,3 +1,4 @@
+using System.Text.Json;
 using KryptonApi_EFCore.Models;
 using KryptonApi_EFCore.Models.Enums;
 
@@ -5,77 +6,180 @@ namespace KryptonApi_EFCore.Data.Seed;
 
 public static class DbSeeder
 {
-    public static void SeedExercises(ApplicationDbContext context)
+    private sealed class MuscleSeedEntry
     {
-        var now = DateTime.UtcNow;
-        var existingNames = context.Exercises.Select(e => e.Name).ToHashSet();
-        var added = false;
+        public string Muscle { get; set; } = string.Empty;
+        public bool IsPrimary { get; set; }
+    }
 
-        void AddIfMissing(
-            string name,
-            CategoryEnum category,
-            MuscleGroupEnum muscleGroup,
-            EquipmentEnum equipment,
-            TrackingTypeEnum trackingType,
-            string description)
+    private sealed class ExerciseSeedEntry
+    {
+        public string ExternalId { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
+        public string MuscleGroup { get; set; } = string.Empty;
+        public string Equipment { get; set; } = string.Empty;
+        public string TrackingType { get; set; } = string.Empty;
+        public string? Level { get; set; }
+        public string? Force { get; set; }
+        public string? Mechanic { get; set; }
+        public string Description { get; set; } = string.Empty;
+        public List<string> Instructions { get; set; } = [];
+        public List<string> Images { get; set; } = [];
+        public List<MuscleSeedEntry> Muscles { get; set; } = [];
+    }
+
+    private static TEnum? ParseNullable<TEnum>(string? value) where TEnum : struct, Enum =>
+        string.IsNullOrEmpty(value) ? null : Enum.Parse<TEnum>(value);
+
+    private const string FreeExerciseDbImageBaseUrl =
+        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/";
+
+    // The full 876-exercise free-exercise-db open dataset (github.com/yuhonas/
+    // free-exercise-db, public domain / unlicensed) - names, muscles (primary +
+    // secondary), step-by-step instructions, demo images, level/force/mechanic
+    // and equipment/category - generated into Data/Seed/exercises.seed.json.
+    // A handful of common cardio/mobility moves not present in that dataset
+    // (Jumping Jacks, Burpee, High Knees, Downward Dog Stretch, Glute Bridge,
+    // Dumbbell Romanian Deadlift) are hand-written in the same file, flagged
+    // with a "manual-" external id.
+    //
+    // Seeding upserts by Name: a brand-new exercise is inserted in full; one
+    // that already exists (e.g. from an earlier, thinner seed pass) has its
+    // ExternalId/Level/Force/Mechanic and child rows (muscles/instructions/
+    // images) filled in rather than being duplicated or skipped outright, so
+    // re-running this after the schema grew backfills existing data instead
+    // of requiring a destructive wipe of the dev database.
+    public static void SeedExercises(ApplicationDbContext context, string contentRootPath)
+    {
+        var seedPath = Path.Combine(contentRootPath, "Data", "Seed", "exercises.seed.json");
+        if (!File.Exists(seedPath))
         {
-            if (existingNames.Contains(name))
-            {
-                return;
-            }
-
-            context.Exercises.Add(new ExerciseDataModel
-            {
-                Name = name,
-                Category = category,
-                MuscleGroup = muscleGroup,
-                Equipment = equipment,
-                TrackingType = trackingType,
-                Description = description,
-                CreatedAt = now
-            });
-
-            added = true;
+            return;
         }
 
-        // Strength - bodyweight
-        AddIfMissing("Push-up", CategoryEnum.Strength, MuscleGroupEnum.Chest, EquipmentEnum.Bodyweight, TrackingTypeEnum.Reps, "Bodyweight chest press performed on the floor.");
-        AddIfMissing("Pull-up", CategoryEnum.Strength, MuscleGroupEnum.Back, EquipmentEnum.Bodyweight, TrackingTypeEnum.Reps, "Bodyweight back exercise performed on a bar.");
-        AddIfMissing("Bodyweight Squat", CategoryEnum.Strength, MuscleGroupEnum.Legs, EquipmentEnum.Bodyweight, TrackingTypeEnum.Reps, "Bodyweight squat targeting the legs.");
-        AddIfMissing("Walking Lunge", CategoryEnum.Strength, MuscleGroupEnum.Legs, EquipmentEnum.Bodyweight, TrackingTypeEnum.Reps, "Alternating forward lunge performed over distance or in place.");
-        AddIfMissing("Glute Bridge", CategoryEnum.Strength, MuscleGroupEnum.Legs, EquipmentEnum.Bodyweight, TrackingTypeEnum.Reps, "Hip raise targeting the glutes and hamstrings, performed lying on the back.");
-        AddIfMissing("Triceps Dip", CategoryEnum.Strength, MuscleGroupEnum.Arms, EquipmentEnum.Bodyweight, TrackingTypeEnum.Reps, "Bodyweight triceps press performed on a bench or bars.");
-        AddIfMissing("Plank", CategoryEnum.Strength, MuscleGroupEnum.Core, EquipmentEnum.Bodyweight, TrackingTypeEnum.Time, "Isometric core hold in a straight-body position.");
+        var entries = JsonSerializer.Deserialize<List<ExerciseSeedEntry>>(
+            File.ReadAllText(seedPath),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
 
-        // Strength - barbell
-        AddIfMissing("Barbell Bench Press", CategoryEnum.Strength, MuscleGroupEnum.Chest, EquipmentEnum.Barbell, TrackingTypeEnum.RepsAndWeight, "Barbell press performed lying on a bench.");
-        AddIfMissing("Barbell Back Squat", CategoryEnum.Strength, MuscleGroupEnum.Legs, EquipmentEnum.Barbell, TrackingTypeEnum.RepsAndWeight, "Barbell squat with the bar racked on the upper back.");
-        AddIfMissing("Deadlift", CategoryEnum.Strength, MuscleGroupEnum.Back, EquipmentEnum.Barbell, TrackingTypeEnum.RepsAndWeight, "Barbell hip-hinge lift from the floor.");
-        AddIfMissing("Barbell Overhead Press", CategoryEnum.Strength, MuscleGroupEnum.Shoulders, EquipmentEnum.Barbell, TrackingTypeEnum.RepsAndWeight, "Standing barbell press from the shoulders to overhead.");
-        AddIfMissing("Bent-Over Barbell Row", CategoryEnum.Strength, MuscleGroupEnum.Back, EquipmentEnum.Barbell, TrackingTypeEnum.RepsAndWeight, "Hinged-over barbell row targeting the mid back.");
+        var now = DateTime.UtcNow;
+        var existingByName = context.Exercises.ToDictionary(e => e.Name);
+        var toEnrich = new List<(ExerciseDataModel Exercise, ExerciseSeedEntry Entry)>();
+        var changed = false;
 
-        // Strength - dumbbell
-        AddIfMissing("Dumbbell Shoulder Press", CategoryEnum.Strength, MuscleGroupEnum.Shoulders, EquipmentEnum.Dumbbell, TrackingTypeEnum.RepsAndWeight, "Overhead press performed with dumbbells.");
-        AddIfMissing("Dumbbell Bicep Curl", CategoryEnum.Strength, MuscleGroupEnum.Arms, EquipmentEnum.Dumbbell, TrackingTypeEnum.RepsAndWeight, "Curl targeting the biceps using dumbbells.");
-        AddIfMissing("Dumbbell Bench Press", CategoryEnum.Strength, MuscleGroupEnum.Chest, EquipmentEnum.Dumbbell, TrackingTypeEnum.RepsAndWeight, "Chest press performed lying on a bench with dumbbells.");
-        AddIfMissing("Dumbbell Row", CategoryEnum.Strength, MuscleGroupEnum.Back, EquipmentEnum.Dumbbell, TrackingTypeEnum.RepsAndWeight, "Single-arm dumbbell row targeting the back.");
-        AddIfMissing("Goblet Squat", CategoryEnum.Strength, MuscleGroupEnum.Legs, EquipmentEnum.Dumbbell, TrackingTypeEnum.RepsAndWeight, "Squat holding a single dumbbell at chest height.");
-        AddIfMissing("Dumbbell Romanian Deadlift", CategoryEnum.Strength, MuscleGroupEnum.Legs, EquipmentEnum.Dumbbell, TrackingTypeEnum.RepsAndWeight, "Hip-hinge movement targeting the hamstrings and glutes with dumbbells.");
+        foreach (var entry in entries)
+        {
+            if (existingByName.TryGetValue(entry.Name, out var existing))
+            {
+                if (existing.ExternalId is not null)
+                {
+                    continue; // already fully enriched in an earlier run
+                }
 
-        // Strength - machine
-        AddIfMissing("Lat Pulldown", CategoryEnum.Strength, MuscleGroupEnum.Back, EquipmentEnum.Machine, TrackingTypeEnum.RepsAndWeight, "Cable machine pulldown targeting the lats.");
-        AddIfMissing("Leg Press", CategoryEnum.Strength, MuscleGroupEnum.Legs, EquipmentEnum.Machine, TrackingTypeEnum.RepsAndWeight, "Machine press targeting the legs.");
+                existing.ExternalId = entry.ExternalId;
+                existing.Level = ParseNullable<ExerciseLevelEnum>(entry.Level);
+                existing.Force = ParseNullable<ForceEnum>(entry.Force);
+                existing.Mechanic = ParseNullable<MechanicEnum>(entry.Mechanic);
+                existing.UpdatedAt = now;
+                toEnrich.Add((existing, entry));
+                changed = true;
+                continue;
+            }
 
-        // Cardio
-        AddIfMissing("Jumping Jacks", CategoryEnum.Cardio, MuscleGroupEnum.FullBody, EquipmentEnum.None, TrackingTypeEnum.Time, "Full-body cardio warm-up movement.");
-        AddIfMissing("Mountain Climbers", CategoryEnum.Cardio, MuscleGroupEnum.Core, EquipmentEnum.Bodyweight, TrackingTypeEnum.Time, "Fast-paced cardio movement in a plank position.");
-        AddIfMissing("Burpee", CategoryEnum.Cardio, MuscleGroupEnum.FullBody, EquipmentEnum.Bodyweight, TrackingTypeEnum.Time, "Full-body cardio movement combining a squat, plank and jump.");
-        AddIfMissing("High Knees", CategoryEnum.Cardio, MuscleGroupEnum.FullBody, EquipmentEnum.None, TrackingTypeEnum.Time, "Running in place with high knee drive, used as a cardio interval.");
+            var exercise = new ExerciseDataModel
+            {
+                Name = entry.Name,
+                Category = Enum.Parse<CategoryEnum>(entry.Category),
+                MuscleGroup = Enum.Parse<MuscleGroupEnum>(entry.MuscleGroup),
+                Equipment = Enum.Parse<EquipmentEnum>(entry.Equipment),
+                TrackingType = Enum.Parse<TrackingTypeEnum>(entry.TrackingType),
+                ExternalId = entry.ExternalId,
+                Level = ParseNullable<ExerciseLevelEnum>(entry.Level),
+                Force = ParseNullable<ForceEnum>(entry.Force),
+                Mechanic = ParseNullable<MechanicEnum>(entry.Mechanic),
+                Description = entry.Description,
+                CreatedAt = now
+            };
 
-        // Flexibility
-        AddIfMissing("Downward Dog Stretch", CategoryEnum.Flexibility, MuscleGroupEnum.FullBody, EquipmentEnum.None, TrackingTypeEnum.Time, "Full-body stretch targeting the shoulders, hamstrings and calves.");
+            context.Exercises.Add(exercise);
+            toEnrich.Add((exercise, entry));
+            changed = true;
+        }
 
-        if (added)
+        if (!changed)
+        {
+            return;
+        }
+
+        // Flush first so newly-added exercises get a real Id to hang child rows off.
+        context.SaveChanges();
+
+        foreach (var (exercise, entry) in toEnrich)
+        {
+            for (var i = 0; i < entry.Images.Count; i++)
+            {
+                context.ExerciseMedia.Add(new ExerciseMediaDataModel
+                {
+                    ExerciseId = exercise.Id,
+                    Type = MediaTypeEnum.Image,
+                    Url = FreeExerciseDbImageBaseUrl + entry.Images[i],
+                    SortOrder = i,
+                    SourceName = "free-exercise-db",
+                    License = "Unlicense (public domain)"
+                });
+            }
+
+            for (var i = 0; i < entry.Instructions.Count; i++)
+            {
+                context.ExerciseInstructions.Add(new ExerciseInstructionDataModel
+                {
+                    ExerciseId = exercise.Id,
+                    StepNumber = i + 1,
+                    Text = entry.Instructions[i]
+                });
+            }
+
+            foreach (var muscle in entry.Muscles)
+            {
+                context.ExerciseMuscles.Add(new ExerciseMuscleDataModel
+                {
+                    ExerciseId = exercise.Id,
+                    Muscle = Enum.Parse<MuscleEnum>(muscle.Muscle),
+                    IsPrimary = muscle.IsPrimary
+                });
+            }
+        }
+
+        context.SaveChanges();
+    }
+
+    // One-time, idempotent fix for workouts seeded before the orderIndex bug
+    // (exercises numbered from 1 instead of 0, showing as "2.", "3." ... in the
+    // UI) was fixed below. Only touches a workout whose exercises still start
+    // at 1, so it is a no-op once applied.
+    private static void FixLegacyOrderIndexes(ApplicationDbContext context)
+    {
+        var byWorkout = context.WorkoutExercises
+            .ToList()
+            .GroupBy(we => we.WorkoutId);
+
+        var changed = false;
+
+        foreach (var group in byWorkout)
+        {
+            if (group.Min(we => we.OrderIndex) != 1)
+            {
+                continue;
+            }
+
+            foreach (var we in group.OrderBy(we => we.OrderIndex))
+            {
+                we.OrderIndex -= 1;
+                changed = true;
+            }
+        }
+
+        if (changed)
         {
             context.SaveChanges();
         }
@@ -83,6 +187,8 @@ public static class DbSeeder
 
     public static void SeedWorkouts(ApplicationDbContext context)
     {
+        FixLegacyOrderIndexes(context);
+
         var now = DateTime.UtcNow;
 
         var exercisesByName = context.Exercises.ToDictionary(e => e.Name);
@@ -111,7 +217,7 @@ public static class DbSeeder
             context.Workouts.Add(workout);
             context.SaveChanges();
 
-            var orderIndex = 1;
+            var orderIndex = 0;
 
             foreach (var exercise in exercises)
             {
@@ -198,11 +304,23 @@ public static class DbSeeder
             ("Dumbbell Shoulder Press", 3, 10, null, 75),
             ("Plank", 3, null, 30, 45));
 
-        // Home · recovery day. Light cardio, a core hold and a full-body stretch.
+        // Gym · accessory/finisher day built around the cable and dumbbell
+        // isolation work in the wider library - shoulders, arms and rear delts.
+        AddWorkoutIfMissing("Arms & Shoulders Finisher", "Gym", 30,
+            ("Arnold Press", 3, 10, null, 75),
+            ("Face Pull", 3, 15, null, 60),
+            ("Dumbbell Rear Delt Raise", 3, 12, null, 60),
+            ("Triceps Pushdown", 3, 12, null, 60),
+            ("Hammer Curls", 3, 12, null, 60));
+
+        // Home · recovery day. Light cardio, a core hold and a short stretch
+        // sequence for the hips, hamstrings and shoulders.
         AddWorkoutIfMissing("Mobility & Core", "Home", 20,
             ("Jumping Jacks", 2, null, 30, 15),
             ("Mountain Climbers", 3, null, 30, 20),
             ("Plank", 3, null, 45, 30),
-            ("Downward Dog Stretch", 2, null, 60, 15));
+            ("Downward Dog Stretch", 2, null, 60, 15),
+            ("Standing Hip Flexor Stretch", 2, null, 30, 10),
+            ("Shoulder Stretch", 2, null, 30, 10));
     }
 }

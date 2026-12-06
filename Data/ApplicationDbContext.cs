@@ -20,7 +20,7 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<ExerciseInstructionDataModel> ExerciseInstructions => Set<ExerciseInstructionDataModel>();
 
-    public DbSet<ExerciseImageDataModel> ExerciseImages => Set<ExerciseImageDataModel>();
+    public DbSet<ExerciseMediaDataModel> ExerciseMedia => Set<ExerciseMediaDataModel>();
 
     public DbSet<WorkoutDataModel> Workouts => Set<WorkoutDataModel>();
 
