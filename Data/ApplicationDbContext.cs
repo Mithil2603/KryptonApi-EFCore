@@ -12,6 +12,8 @@ public class ApplicationDbContext : DbContext
         configurationBuilder.Properties<Enum>().HaveConversion<string>();
     }
 
+    public DbSet<RefreshTokenDataModel> RefreshTokens => Set<RefreshTokenDataModel>();
+
     public DbSet<UserDataModel> Users => Set<UserDataModel>();
 
     public DbSet<ExerciseDataModel> Exercises => Set<ExerciseDataModel>();

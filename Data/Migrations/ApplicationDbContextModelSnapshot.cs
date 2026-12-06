@@ -215,6 +215,41 @@ namespace KryptonApi_EFCore.Data.Migrations
                     b.ToTable("ExerciseMuscles", (string)null);
                 });
 
+            modelBuilder.Entity("KryptonApi_EFCore.Models.RefreshTokenDataModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshToken", (string)null);
+                });
+
             modelBuilder.Entity("KryptonApi_EFCore.Models.SessionExerciseSwapDataModel", b =>
                 {
                     b.Property<int>("Id")
@@ -511,6 +546,15 @@ namespace KryptonApi_EFCore.Data.Migrations
                     b.HasOne("KryptonApi_EFCore.Models.ExerciseDataModel", null)
                         .WithMany()
                         .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KryptonApi_EFCore.Models.RefreshTokenDataModel", b =>
+                {
+                    b.HasOne("KryptonApi_EFCore.Models.UserDataModel", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
