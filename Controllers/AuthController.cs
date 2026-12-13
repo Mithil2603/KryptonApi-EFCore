@@ -28,4 +28,18 @@ public class AuthController : ControllerBase
         var response = await _service.LoginAsync(request);
         return Ok(response);
     }
+
+    [HttpPost("refresh")]
+    public async Task<IActionResult> RefreshAsync(RefreshRequest request)
+    {
+        var response = await _service.RefreshAsync(request);
+        return Ok(response);
+    }
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> LogoutAsync(LogoutRequest request)
+    {
+        await _service.LogoutAsync(request);
+        return NoContent();
+    }
 }

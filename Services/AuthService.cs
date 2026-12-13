@@ -48,12 +48,26 @@ public class AuthService : IAuthService
         await _dbContext.SaveChangesAsync();
 
         var TokenResult = _tokenService.CreateToken(user);
+        var refreshToken = _tokenService.GenerateRefreshToken();
+        var hashedRefreshToken = _tokenService.HashRefreshToken(refreshToken);
+
+        _dbContext.RefreshTokens.Add(new RefreshTokenDataModel
+        {
+            UserId = user.Id,
+            TokenHash = hashedRefreshToken,
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddDays(30),
+            RevokedAt = null
+        });
+
+        await _dbContext.SaveChangesAsync();
 
         return new AuthResponse
         {
             Success = true,
             Token = TokenResult.Token,
             ExpiresAt = TokenResult.ExpiresAt,
+            RefreshToken = refreshToken,
             User = new UserResponse { Id = user.Id, Email = user.Email, FirstName = user.FirstName, Role = user.Role }
         };
     }
@@ -77,13 +91,92 @@ public class AuthService : IAuthService
         }
 
         var tokenResult = _tokenService.CreateToken(user);
+        var refreshToken = _tokenService.GenerateRefreshToken();
+        var hashedRefreshToken = _tokenService.HashRefreshToken(refreshToken);
+
+        _dbContext.RefreshTokens.Add(new RefreshTokenDataModel
+        {
+            UserId = user.Id,
+            TokenHash = hashedRefreshToken,
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddDays(30),
+            RevokedAt = null
+        });
+
+        await _dbContext.SaveChangesAsync();
 
         return new AuthResponse
         {
             Success = true,
             Token = tokenResult.Token,
             ExpiresAt = tokenResult.ExpiresAt,
+            RefreshToken = refreshToken,
             User = new UserResponse { Id = user.Id, Email = user.Email, FirstName = user.FirstName, Role = user.Role }
         };
+    }
+
+    public async Task<AuthResponse> RefreshAsync(RefreshRequest request)
+    {
+        var hashedRefreshToken = _tokenService.HashRefreshToken(request.RefreshToken);
+
+        var refreshTokenExists = await _dbContext.RefreshTokens.FirstOrDefaultAsync(rt => rt.TokenHash == hashedRefreshToken);
+
+        if (refreshTokenExists == null || refreshTokenExists.RevokedAt != null || refreshTokenExists.ExpiresAt < DateTime.UtcNow)
+        {
+            throw new AppException("Invalid or expired refresh token", HttpStatusCode.Unauthorized);
+        }
+
+        var user = await _dbContext.Users.FirstOrDefaultAsync(user => user.Id == refreshTokenExists.UserId);
+
+        if (user == null)
+        {
+            throw new AppException("User cannot be found!", HttpStatusCode.Unauthorized);
+        }
+
+        var tokenResult = _tokenService.CreateToken(user);
+        var newRefreshToken = _tokenService.GenerateRefreshToken();
+        var hashedNewToken = _tokenService.HashRefreshToken(newRefreshToken);
+
+        refreshTokenExists.RevokedAt = DateTime.UtcNow;
+
+        var newRefreshTokenRecord = new RefreshTokenDataModel
+        {
+            UserId = user.Id,
+            TokenHash = hashedNewToken,
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddDays(30),
+            RevokedAt = null,
+        };
+
+        _dbContext.RefreshTokens.Add(newRefreshTokenRecord);
+        await _dbContext.SaveChangesAsync();
+
+        return new AuthResponse
+        {
+            Success = true,
+            Token = tokenResult.Token,
+            RefreshToken = newRefreshToken,
+            ExpiresAt = tokenResult.ExpiresAt,
+            User = new UserResponse
+            {
+                Id = user.Id,
+                Email = user.Email,
+                FirstName = user.FirstName,
+                Role = user.Role,
+            },
+        };
+    }
+
+    public async Task LogoutAsync(LogoutRequest request)
+    {
+        var hashedToken = _tokenService.HashRefreshToken(request.RefreshToken);
+
+        var tokenExists = await _dbContext.RefreshTokens.FirstOrDefaultAsync(rt => rt.TokenHash == hashedToken);
+
+        if (tokenExists == null) return;
+
+        tokenExists.RevokedAt = DateTime.UtcNow;
+
+        await _dbContext.SaveChangesAsync();
     }
 }

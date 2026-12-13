@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using KryptonApi_EFCore.Common;
 using KryptonApi_EFCore.Models;
@@ -13,6 +14,10 @@ public record TokenResult(string Token, DateTime ExpiresAt);
 public interface ITokenService
 {
     TokenResult CreateToken(UserDataModel user);
+
+    string GenerateRefreshToken();
+
+    string HashRefreshToken(string refreshToken);
 }
 
 public class TokenService : ITokenService
@@ -60,5 +65,17 @@ public class TokenService : ITokenService
         var token = tokenHandler.CreateToken(tokenDescriptor);
 
         return new TokenResult(tokenHandler.WriteToken(token), expiresAt);
+    }
+
+    public string GenerateRefreshToken()
+    {
+        var randomBytes = RandomNumberGenerator.GetBytes(64);
+        return Convert.ToBase64String(randomBytes);
+    }
+
+    public string HashRefreshToken(string refreshToken)
+    {
+        var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken));
+        return Convert.ToHexString(hashBytes);
     }
 }
