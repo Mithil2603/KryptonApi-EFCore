@@ -191,6 +191,16 @@ public static class DbSeeder
     // safe to re-run - WorkoutExercises has no dependents (SetLogs references
     // Exercise/Session directly, not WorkoutExercise), so replacing it never
     // touches logged history.
+    //
+    // Every exercise below carries an explicit per-set DurationSeconds - even
+    // rep-based lifts get a realistic work-time estimate, not just time-based
+    // moves like planks or HIIT intervals - so a guided session can run the
+    // whole workout as a single auto-advancing timer (work -> rest -> next
+    // exercise -> ...) the same way a follow-along video would, with nothing
+    // left for the client to estimate. EstimatedMinutes is derived from that
+    // same data (sum of sets * (work + rest)) instead of being hand-typed, so
+    // the number shown before starting always matches how long the guided
+    // timer actually runs.
     public static void SeedWorkouts(ApplicationDbContext context)
     {
         FixLegacyOrderIndexes(context);
@@ -203,9 +213,11 @@ public static class DbSeeder
         void SyncWorkout(
             string name,
             string location,
-            int estimatedMinutes,
-            params (string ExerciseName, int Sets, int? Reps, int? DurationSeconds, int RestSeconds)[] exercises)
+            params (string ExerciseName, int Sets, int? Reps, int DurationSeconds, int RestSeconds)[] exercises)
         {
+            var totalSeconds = exercises.Sum(e => (double)e.Sets * (e.DurationSeconds + e.RestSeconds));
+            var estimatedMinutes = (int)Math.Round(totalSeconds / 60.0, MidpointRounding.AwayFromZero);
+
             WorkoutDataModel workout;
 
             if (existingWorkouts.TryGetValue(name, out var existing))
@@ -254,122 +266,122 @@ public static class DbSeeder
         }
 
         // Home · beginner · no equipment. Warm-up, the fundamental bodyweight
-        // patterns (push/squat/hinge/core) plus a back-extension finisher -
-        // 6 moves, 2-3 sets of 10-15 reps or 30-45s holds, ~28 min including
-        // transitions between sets.
-        SyncWorkout("Full Body Beginner", "Home", 28,
+        // patterns (push/squat/hinge/core) plus a back-extension finisher.
+        SyncWorkout("Full Body Beginner", "Home",
             ("Jumping Jacks", 2, null, 30, 15),
-            ("Push-up", 3, 10, null, 60),
-            ("Bodyweight Squat", 3, 12, null, 60),
-            ("Glute Bridge", 3, 15, null, 45),
+            ("Push-up", 3, 10, 30, 60),
+            ("Bodyweight Squat", 3, 12, 40, 60),
+            ("Glute Bridge", 3, 15, 35, 45),
             ("Plank", 3, null, 30, 45),
-            ("Superman", 3, 12, null, 45));
+            ("Superman", 3, 12, 35, 45));
 
-        // Home · beginner · no equipment. A longer, strength-focused companion to
-        // Full Body Beginner - 7 moves covering push/squat/lunge/hinge/pull/core,
-        // no cardio, 3 sets each, ~32 min.
-        SyncWorkout("Bodyweight Basics", "Home", 32,
-            ("Push-up", 3, 10, null, 60),
-            ("Bodyweight Squat", 3, 12, null, 60),
-            ("Walking Lunge", 3, 12, null, 60),
-            ("Glute Bridge", 3, 15, null, 45),
-            ("Triceps Dip", 3, 10, null, 60),
+        // Home · beginner · no equipment. A longer, strength-focused companion
+        // to Full Body Beginner - push/squat/lunge/hinge/triceps/core, no
+        // cardio, so it reads as a distinct session rather than a rehash.
+        SyncWorkout("Bodyweight Basics", "Home",
+            ("Push-up", 3, 10, 30, 60),
+            ("Bodyweight Squat", 3, 12, 40, 60),
+            ("Walking Lunge", 3, 12, 45, 60),
+            ("Glute Bridge", 3, 15, 35, 45),
+            ("Triceps Dip", 3, 10, 30, 60),
             ("Mountain Climbers", 3, null, 30, 20),
             ("Plank", 3, null, 30, 45));
 
-        // Home · no equipment. 6-move circuit, 3 rounds of 40s work / 20s rest -
-        // the classic beginner HIIT structure, ~22 min of work plus transitions.
-        SyncWorkout("Fat Burn HIIT", "Home", 22,
-            ("Jumping Jacks", 3, null, 40, 20),
-            ("Mountain Climbers", 3, null, 40, 20),
-            ("Burpee", 3, null, 40, 20),
-            ("High Knees", 3, null, 40, 20),
-            ("Jump Squat", 3, null, 40, 20),
-            ("Push-up", 3, null, 40, 20));
+        // Home · no equipment. 6-move circuit, 4 rounds of 40s work / 20s rest -
+        // the classic HIIT interval structure, timed down to the second.
+        SyncWorkout("Fat Burn HIIT", "Home",
+            ("Jumping Jacks", 4, null, 40, 20),
+            ("Mountain Climbers", 4, null, 40, 20),
+            ("Burpee", 4, null, 40, 20),
+            ("High Knees", 4, null, 40, 20),
+            ("Jump Squat", 4, null, 40, 20),
+            ("Push-up", 4, null, 40, 20));
 
         // Home or gym · dumbbells only. Compound-first full-body strength
-        // session - squat, hinge, press and pull patterns plus a core finisher,
-        // 3-4 sets of 8-12 reps with 75-90s rest, ~45 min.
-        SyncWorkout("Dumbbell Strength", "Home", 45,
-            ("Goblet Squat", 4, 8, null, 90),
-            ("Dumbbell Romanian Deadlift", 3, 10, null, 90),
-            ("Dumbbell Bench Press", 3, 8, null, 90),
-            ("Dumbbell Row", 3, 10, null, 75),
-            ("Dumbbell Shoulder Press", 3, 10, null, 75),
-            ("Renegade Row", 3, 10, null, 75),
-            ("Dumbbell Bicep Curl", 3, 12, null, 60));
+        // session - squat, hinge, press and pull patterns plus a core-stable
+        // row and a biceps finisher.
+        SyncWorkout("Dumbbell Strength", "Home",
+            ("Goblet Squat", 4, 8, 40, 90),
+            ("Dumbbell Romanian Deadlift", 3, 10, 45, 90),
+            ("Dumbbell Bench Press", 3, 8, 35, 90),
+            ("Dumbbell Row", 3, 10, 40, 75),
+            ("Dumbbell Shoulder Press", 3, 10, 40, 75),
+            ("Renegade Row", 3, 10, 45, 75),
+            ("Dumbbell Bicep Curl", 3, 12, 40, 60));
 
-        // Gym · push/pull/legs split, push day. 5x5 compound press, then chest,
-        // shoulder and triceps accessory work - 6 moves, ~42 min.
-        SyncWorkout("Push Day", "Gym", 42,
-            ("Barbell Overhead Press", 5, 5, null, 120),
-            ("Barbell Bench Press", 4, 8, null, 90),
-            ("Incline Dumbbell Bench Press", 3, 10, null, 90),
-            ("Side Lateral Raise", 3, 12, null, 60),
-            ("Triceps Dip", 3, 10, null, 75),
-            ("Triceps Pushdown", 3, 12, null, 60));
+        // Gym · push/pull/legs split, push day. Light cardio warm-up, then the
+        // 5x5 compound press before chest, shoulder and triceps accessory work -
+        // heaviest, most technical lift first while fresh.
+        SyncWorkout("Push Day", "Gym",
+            ("Jumping Jacks", 1, null, 45, 15),
+            ("Barbell Overhead Press", 5, 5, 30, 120),
+            ("Barbell Bench Press", 4, 8, 35, 90),
+            ("Incline Dumbbell Bench Press", 3, 10, 40, 90),
+            ("Side Lateral Raise", 3, 12, 35, 60),
+            ("Triceps Dip", 3, 10, 30, 75),
+            ("Triceps Pushdown", 3, 12, 35, 60));
 
-        // Gym · push/pull/legs split, pull day. 5x5 vertical pull, then
-        // horizontal row, lat and rear-delt isolation, and biceps - 6 moves,
-        // ~42 min.
-        SyncWorkout("Pull Day", "Gym", 42,
-            ("Pull-up", 5, 5, null, 120),
-            ("Bent-Over Barbell Row", 4, 8, null, 90),
-            ("Lat Pulldown", 3, 10, null, 75),
-            ("Seated Cable Row", 3, 10, null, 75),
-            ("Face Pull", 3, 15, null, 60),
-            ("Dumbbell Bicep Curl", 3, 12, null, 60));
+        // Gym · push/pull/legs split, pull day. Warm-up, then 5x5 vertical pull
+        // before horizontal row, lat/rear-delt isolation and biceps.
+        SyncWorkout("Pull Day", "Gym",
+            ("Jumping Jacks", 1, null, 45, 15),
+            ("Pull-up", 5, 5, 25, 120),
+            ("Bent-Over Barbell Row", 4, 8, 35, 90),
+            ("Lat Pulldown", 3, 10, 40, 75),
+            ("Seated Cable Row", 3, 10, 40, 75),
+            ("Face Pull", 3, 15, 35, 60),
+            ("Dumbbell Bicep Curl", 3, 12, 40, 60));
 
-        // Gym · push/pull/legs split, leg day. 5x5 squat, 3x5 deadlift, then
-        // leg press, extension, curl and calf accessory work - 6 moves, ~42 min.
-        SyncWorkout("Leg Day", "Gym", 42,
-            ("Barbell Back Squat", 5, 5, null, 120),
-            ("Deadlift", 3, 5, null, 120),
-            ("Leg Press", 3, 12, null, 90),
-            ("Leg Extension", 3, 12, null, 75),
-            ("Leg Curl", 3, 12, null, 75),
-            ("Standing Calf Raise", 3, 15, null, 60));
+        // Gym · push/pull/legs split, leg day. Warm-up, then 5x5 squat and 3x5
+        // deadlift before leg press, extension, curl and calf accessory work.
+        SyncWorkout("Leg Day", "Gym",
+            ("Jumping Jacks", 1, null, 45, 15),
+            ("Barbell Back Squat", 5, 5, 30, 120),
+            ("Deadlift", 3, 5, 35, 120),
+            ("Leg Press", 3, 12, 40, 90),
+            ("Leg Extension", 3, 12, 35, 75),
+            ("Leg Curl", 3, 12, 35, 75),
+            ("Standing Calf Raise", 3, 15, 35, 60));
 
-        // Gym · beginner · machines and light barbell work, 3x10-12 reps - an
-        // easier on-ramp than the full PPL split, covering legs, back, chest,
-        // shoulders and core - 6 moves, ~35 min.
-        SyncWorkout("Gym Starter", "Gym", 35,
-            ("Leg Press", 3, 12, null, 90),
-            ("Lat Pulldown", 3, 10, null, 75),
-            ("Barbell Bench Press", 3, 10, null, 90),
-            ("Dumbbell Shoulder Press", 3, 10, null, 75),
-            ("Seated Cable Row", 3, 10, null, 75),
+        // Gym · beginner · machines and light barbell work - an easier on-ramp
+        // than the full PPL split, covering legs, back, chest, shoulders and
+        // a core finisher.
+        SyncWorkout("Gym Starter", "Gym",
+            ("Leg Press", 3, 12, 40, 90),
+            ("Lat Pulldown", 3, 10, 40, 75),
+            ("Barbell Bench Press", 3, 10, 35, 90),
+            ("Dumbbell Shoulder Press", 3, 10, 40, 75),
+            ("Seated Cable Row", 3, 10, 40, 75),
             ("Plank", 3, null, 30, 45));
 
         // Gym · accessory/finisher day built around cable, dumbbell and barbell
-        // isolation work - shoulders, rear delts, triceps and biceps - 6 moves,
-        // ~30 min.
-        SyncWorkout("Arms & Shoulders Finisher", "Gym", 30,
-            ("Arnold Press", 3, 10, null, 75),
-            ("Face Pull", 3, 15, null, 60),
-            ("Dumbbell Rear Delt Raise", 3, 12, null, 60),
-            ("Triceps Pushdown", 3, 12, null, 60),
-            ("Barbell Curl", 3, 12, null, 60),
-            ("Hammer Curls", 3, 12, null, 60));
+        // isolation work - shoulders, rear delts, triceps and biceps.
+        SyncWorkout("Arms & Shoulders Finisher", "Gym",
+            ("Arnold Press", 3, 10, 40, 75),
+            ("Face Pull", 3, 15, 35, 60),
+            ("Dumbbell Rear Delt Raise", 3, 12, 35, 60),
+            ("Triceps Pushdown", 3, 12, 35, 60),
+            ("Barbell Curl", 3, 12, 40, 60),
+            ("Hammer Curls", 3, 12, 40, 60));
 
         // Home · no equipment. Dedicated core session - flexion, rotation and
-        // anti-extension work - 6 moves, 3 sets, ~22 min.
-        SyncWorkout("Core Crusher", "Home", 22,
+        // anti-extension work.
+        SyncWorkout("Core Crusher", "Home",
             ("Plank", 3, null, 45, 30),
-            ("Sit-Up", 3, 15, null, 45),
-            ("Russian Twist", 3, 20, null, 45),
-            ("Crunches", 3, 15, null, 40),
+            ("Sit-Up", 3, 15, 40, 45),
+            ("Russian Twist", 3, 20, 40, 45),
+            ("Crunches", 3, 15, 35, 40),
             ("Mountain Climbers", 3, null, 30, 20),
             ("Flutter Kicks", 3, null, 30, 40));
 
         // Home · recovery day. Light cardio, a core hold and a stretch sequence
-        // for the hips, hamstrings, back and shoulders - 7 moves, ~24 min.
-        SyncWorkout("Mobility & Core", "Home", 24,
+        // for the hips, hamstrings, back and shoulders.
+        SyncWorkout("Mobility & Core", "Home",
             ("Jumping Jacks", 2, null, 30, 15),
             ("Mountain Climbers", 3, null, 30, 20),
             ("Plank", 3, null, 45, 30),
-            ("Downward Dog Stretch", 2, null, 60, 15),
-            ("Child's Pose", 2, null, 45, 10),
+            ("Downward Dog Stretch", 3, null, 60, 15),
+            ("Child's Pose", 3, null, 45, 10),
             ("Standing Hip Flexor Stretch", 2, null, 30, 10),
             ("Shoulder Stretch", 2, null, 30, 10));
     }

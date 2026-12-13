@@ -1,6 +1,7 @@
 using KryptonApi_EFCore.Data;
 using KryptonApi_EFCore.Data.Seed;
 using KryptonApi_EFCore.Extension;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +12,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    dbContext.Database.Migrate();
     DbSeeder.SeedExercises(dbContext, app.Environment.ContentRootPath);
     DbSeeder.SeedWorkouts(dbContext);
 }
